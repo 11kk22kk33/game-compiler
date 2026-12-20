@@ -1,0 +1,290 @@
+{
+  "schemaVersion": "0.1.0",
+  "meta": {
+    "id": "demo_attack",
+    "title": "攻击演示",
+    "genre": "action",
+    "canvas": {
+      "width": 960,
+      "height": 540
+    }
+  },
+  "direction": {
+    "palette": [
+      "#12121f",
+      "#e94560",
+      "#f5f5f5"
+    ],
+    "anti": [
+      "不要霓虹渐变",
+      "不要高饱和紫粉"
+    ],
+    "mustKeep": [
+      "暗底亮字",
+      "描边不超过 2px"
+    ]
+  },
+  "vars": {
+    "combo": {
+      "type": "int",
+      "initial": 0
+    }
+  },
+  "assets": [
+    {
+      "id": "spr_player",
+      "kind": "sprite",
+      "source": {
+        "kind": "file",
+        "path": "assets/player.png"
+      },
+      "spec": {
+        "size": [
+          48,
+          64
+        ],
+        "anchor": [
+          0.5,
+          1
+        ],
+        "transparent": true,
+        "framesPerRow": 4,
+        "directions": 1
+      }
+    },
+    {
+      "id": "spr_slime",
+      "kind": "sprite",
+      "source": {
+        "kind": "ai",
+        "prompt": "一只绿色史莱姆，圆润",
+        "model": "填写实际模型名",
+        "seed": 123456,
+        "version": 3
+      },
+      "spec": {
+        "size": [
+          48,
+          48
+        ],
+        "anchor": [
+          0.5,
+          1
+        ],
+        "transparent": true,
+        "framesPerRow": 1,
+        "directions": 1
+      }
+    }
+  ],
+  "entities": [
+    {
+      "id": "player",
+      "kind": "character",
+      "name": "主角",
+      "components": {
+        "layout": {
+          "parent": "screen",
+          "anchor": {
+            "h": "left",
+            "v": "bottom"
+          },
+          "offset": [
+            200,
+            -40
+          ],
+          "size": [
+            48,
+            64
+          ],
+          "z": 10
+        },
+        "sprite": {
+          "assetId": "spr_player",
+          "frame": 0
+        },
+        "collider": {
+          "shape": "rect",
+          "size": [
+            32,
+            56
+          ],
+          "offset": [
+            0,
+            -4
+          ]
+        },
+        "stats": {
+          "hp": 100,
+          "speed": 220
+        }
+      }
+    },
+    {
+      "id": "enemy",
+      "kind": "character",
+      "name": "史莱姆",
+      "components": {
+        "layout": {
+          "parent": "screen",
+          "anchor": {
+            "h": "left",
+            "v": "bottom"
+          },
+          "offset": [
+            290,
+            -40
+          ],
+          "size": [
+            48,
+            48
+          ],
+          "z": 10
+        },
+        "sprite": {
+          "assetId": "spr_slime",
+          "frame": 0
+        },
+        "collider": {
+          "shape": "rect",
+          "size": [
+            40,
+            40
+          ],
+          "offset": [
+            0,
+            -4
+          ]
+        },
+        "stats": {
+          "hp": 100,
+          "speed": 60
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "atk_slash",
+      "owner": "player",
+      "duration": 0.6,
+      "input": "attack",
+      "phases": [
+        {
+          "name": "windup",
+          "start": 0,
+          "end": 0.2
+        },
+        {
+          "name": "active",
+          "start": 0.2,
+          "end": 0.3,
+          "areas": [
+            "hb_slash"
+          ]
+        },
+        {
+          "name": "recover",
+          "start": 0.3,
+          "end": 0.6
+        }
+      ],
+      "keyframes": [
+        {
+          "t": 0,
+          "target": "@self",
+          "prop": "offsetX",
+          "v": 0
+        },
+        {
+          "t": 0.2,
+          "target": "@self",
+          "prop": "offsetX",
+          "v": 18
+        },
+        {
+          "t": 0.3,
+          "target": "@self",
+          "prop": "offsetX",
+          "v": 6
+        }
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "id": "hb_slash",
+      "shape": "sector",
+      "attachTo": "player",
+      "followFacing": true,
+      "offset": [
+        24,
+        0
+      ],
+      "radius": 80,
+      "angleStart": -50,
+      "angleEnd": 50
+    }
+  ],
+  "rules": [
+    {
+      "id": "r_slash_hit",
+      "when": {
+        "event": "area.enter",
+        "area": "hb_slash",
+        "target": "enemy"
+      },
+      "do": [
+        {
+          "type": "damage",
+          "target": "$target",
+          "amount": 10
+        },
+        {
+          "type": "shake",
+          "amp": 4,
+          "duration": 0.12
+        },
+        {
+          "type": "setVar",
+          "name": "combo",
+          "op": "add",
+          "value": 1
+        }
+      ],
+      "once": true
+    }
+  ],
+  "scenes": [
+    {
+      "id": "main",
+      "entities": [
+        "player",
+        "enemy"
+      ],
+      "background": "#12121f"
+    }
+  ],
+  "tests": [
+    {
+      "id": "t_slash_hits",
+      "scene": "main",
+      "steps": [
+        {
+          "type": "input",
+          "action": "attack"
+        },
+        {
+          "type": "wait",
+          "ms": 400
+        },
+        {
+          "type": "assert",
+          "target": "entity:enemy.hp",
+          "op": "lt",
+          "value": 100
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/player.gd" id="1_7lqyc"]
+[ext_resource type="PackedScene" path="res://scenes/attack_area.tscn" id="2_eu1xg"]
+[ext_resource type="Resource" path="res://resources/attack.tres" id="3_7b88n"]
+[ext_resource type="Texture2D" path="res://assets/player_placeholder.png" id="4_b8uai"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_nel8a"]
+size = Vector2(40, 64)
+
+[sub_resource type="Animation" id="Animation_n3ohd"]
+resource_name = "attack"
+length = 0.6
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.2, 0.3, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [160.0, 148.0, 188.0, 160.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite2D:modulate:a")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.3, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [1.0, 1.0, 0.55, 1.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_ljh8v"]
+_data = {
+"attack": SubResource("Animation_n3ohd")
+}
+
+[node name="Player" type="CharacterBody2D"]
+position = Vector2(160, 320)
+script = ExtResource("1_7lqyc")
+attack_area_scene = ExtResource("2_eu1xg")
+attack_data = ExtResource("3_7b88n")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -32)
+texture = ExtResource("4_b8uai")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -32)
+shape = SubResource("RectangleShape2D_nel8a")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_ljh8v")
+}
+playback_default_blend_time = 0.05

@@ -1,0 +1,22 @@
+# 依赖
+/node_modules/
+
+# 运行时数据与产物（只忽略仓库根目录；targets/godot/reference/tools/ 是样本生成脚本）
+/logs/
+/reports/
+/runs/
+/dist/
+/tests/
+/tools/
+/projects/*
+!projects/.gitkeep
+
+# Godot 导入缓存与临时文件
+.godot/
+*.bak
+*.tmp
+*.log
+
+# 本地环境配置
+.env
+.env.*

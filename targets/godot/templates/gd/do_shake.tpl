@@ -1,0 +1,1 @@
+Game.shake({{AMP}}, {{DURATION}})

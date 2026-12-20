@@ -1,0 +1,14 @@
+{
+  "name": "game-compiler",
+  "version": "0.1.0",
+  "private": true,
+  "description": "游戏意图编译器 P0：game.json 格式定义 + 校验 + 编译成 Godot 4.3 工程 + 无头验证",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  }
+}

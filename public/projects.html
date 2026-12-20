@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的游戏工程</title>
+<style>
+  :root {
+    --bg: #f4f2ec;
+    --panel: #fffdf8;
+    --ink: #23262d;
+    --muted: #6f7682;
+    --line: #ded9cd;
+    --accent: #2f6f6a;
+    --accent-ink: #ffffff;
+    --danger: #b23b3b;
+    --warn-bg: #fff4d6;
+    --warn-ink: #7a5a12;
+    --shadow: 0 1px 2px rgba(30, 35, 45, 0.06), 0 6px 20px rgba(30, 35, 45, 0.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.6 "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    padding: 6px 14px;
+  }
+  button:hover { border-color: #b9b3a4; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+  button.primary:hover { background: #275e5a; }
+  button.danger {
+    color: var(--danger);
+    border-color: #e2c4c4;
+    background: #fff9f9;
+  }
+  button.danger:hover { background: #fbecec; }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 28px;
+    background: rgba(244, 242, 236, 0.92);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: baseline; gap: 12px; }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.5px; }
+  .brand .sub { color: var(--muted); font-size: 12px; }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 28px 64px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 18px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 16px 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  .card:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(30,35,45,.07), 0 10px 26px rgba(30,35,45,.09); }
+  .card .title {
+    font-size: 17px;
+    font-weight: 700;
+    word-break: break-word;
+    line-height: 1.35;
+  }
+  .card .genre {
+    align-self: flex-start;
+    font-size: 12px;
+    color: var(--muted);
+    background: #f0ede4;
+    border-radius: 999px;
+    padding: 1px 10px;
+  }
+  .card .genre.empty { background: var(--warn-bg); color: var(--warn-ink); }
+  .card .stats { color: #454b56; font-size: 13px; }
+  .card .note {
+    font-size: 12px;
+    color: var(--warn-ink);
+    background: var(--warn-bg);
+    border-radius: 6px;
+    padding: 4px 8px;
+  }
+  .card .foot {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px dashed var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card .time { color: var(--muted); font-size: 12px; }
+  .card .actions { display: flex; gap: 8px; }
+  .card .actions a {
+    text-decoration: none;
+    color: var(--accent-ink);
+    background: var(--accent);
+    border-radius: 7px;
+    padding: 6px 14px;
+    font-size: 13px;
+  }
+  .card .actions a:hover { background: #275e5a; }
+
+  .empty {
+    border: 1px dashed #c9c3b5;
+    border-radius: 12px;
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--muted);
+    background: rgba(255, 253, 248, 0.55);
+  }
+  .empty strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 8px; }
+  .empty p { margin: 4px 0; }
+
+  .banner {
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #fdecec;
+    color: var(--danger);
+    border: 1px solid #efc9c9;
+  }
+  .banner.ok { background: #e7f4ea; color: #2c6a44; border-color: #c4e2cd; }
+  .shutdown-notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .shutdown-notice[hidden] { display: none; }
+  .shutdown-notice button {
+    border: none; background: transparent; color: inherit;
+    padding: 0 4px; font-size: 16px; line-height: 1;
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(25, 28, 34, 0.42);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 20;
+  }
+  .backdrop.open { display: flex; }
+  .modal {
+    width: min(460px, 100%);
+    background: var(--panel);
+    border-radius: 12px;
+    box-shadow: 0 18px 50px rgba(20, 24, 32, 0.28);
+    padding: 20px 22px 18px;
+  }
+  .modal h2 { margin: 0 0 10px; font-size: 17px; }
+  .modal p { margin: 6px 0; color: #454b56; }
+  .modal input[type="text"] {
+    width: 100%;
+    margin-top: 10px;
+    padding: 9px 11px;
+    font: inherit;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .modal input[type="text"]:focus { outline: 2px solid rgba(47,111,106,.28); border-color: var(--accent); }
+  .modal .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .modal .err { min-height: 20px; color: var(--danger); font-size: 13px; margin-top: 8px; }
+  .modal .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+  .modal .warnbox {
+    background: var(--warn-bg);
+    color: var(--warn-ink);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  .modal .warnbox strong { color: var(--danger); }
+
+  /* 新建工程向导（类型卡片 + 功能复选 + 自定义字段） */
+  .modal.wide {
+    width: min(720px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal .field-title {
+    margin-top: 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #454b56;
+  }
+  .type-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .type-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    text-align: left;
+    padding: 9px 11px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    min-height: 64px;
+  }
+  .type-card:hover { border-color: #b9b3a4; }
+  .type-card.selected {
+    border-color: var(--accent);
+    background: #eef6f5;
+    box-shadow: 0 0 0 1px var(--accent) inset;
+  }
+  .type-card .t-name { font-weight: 700; font-size: 14px; line-height: 1.35; }
+  .type-card .t-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .feature-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 14px;
+    margin-top: 8px;
+  }
+  .feature-list label {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 13px;
+    line-height: 1.45;
+    cursor: pointer;
+    color: #343a44;
+  }
+  .feature-list input[type="checkbox"] { margin: 3px 0 0; flex: none; accent-color: var(--accent); }
+  .custom-fields { margin-top: 2px; }
+  .custom-fields select {
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px 10px;
+    font: inherit;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .custom-fields input[type="text"] { margin-top: 6px; }
+  .custom-fields textarea {
+    width: 100%;
+    min-height: 78px;
+    margin-top: 6px;
+    padding: 8px 10px;
+    font: inherit;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    resize: vertical;
+  }
+  .custom-fields input[type="text"]:focus,
+  .custom-fields textarea:focus,
+  .custom-fields select:focus {
+    outline: 2px solid rgba(47,111,106,.28);
+    border-color: var(--accent);
+  }
+  @media (max-width: 600px) {
+    .type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .feature-list { grid-template-columns: 1fr; }
+  }
+
+  /* 首页 Agent 切换 */
+  .agent-switch { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .agent-switch label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .agent-switch select {
+    font-size: 13px; height: 36px; max-width: 190px; padding: 0 6px;
+    border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink);
+  }
+  .agent-switch select:disabled { opacity: 0.6; }
+  #homeAgentState { font-size: 12px; color: var(--muted); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 760px) {
+    .topbar { flex-wrap: wrap; gap: 10px; }
+    .top-actions { flex-wrap: wrap; }
+    .agent-switch select { max-width: 140px; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>我的游戏工程</h1>
+      <span class="sub">game.json 是唯一真相源</span>
+    </div>
+    <div class="top-actions">
+      <div class="agent-switch" title="切换 AI Agent（对全部工程生效）">
+        <label for="homeAgentSel">Agent</label>
+        <select id="homeAgentSel" aria-label="切换 AI Agent" disabled>
+          <option value="">读取中…</option>
+        </select>
+        <span id="homeAgentState"></span>
+      </div>
+      <button id="btnShutdown" type="button" title="停止后台服务">停止服务</button>
+      <button id="btnNew" class="primary">+ 新建工程</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="banner" class="banner" hidden></div>
+    <div id="shutdownNotice" class="banner shutdown-notice" hidden>
+      <span id="shutdownNoticeText"></span>
+      <button id="btnShutdownNoticeClose" type="button" title="关闭提示" aria-label="关闭提示">×</button>
+    </div>
+    <section id="list" class="grid" aria-live="polite"></section>
+    <section id="empty" class="empty" hidden>
+      <strong>还没有游戏工程</strong>
+      <p>点右上角「+ 新建工程」开一个工作区，把需求贴到工作台顶部，生成提示词交给 AI 写出 game.json。</p>
+      <p>写完后回到工作台就能画布拖拽、检查、生成和试玩。</p>
+    </section>
+  </main>
+
+  <div id="createBackdrop" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+    <div class="modal wide">
+      <h2 id="createTitle">新建工程</h2>
+      <p>会在 projects/ 下创建一个新文件夹，并按所选类型写好起步 game.json 和立项书.md。</p>
+      <input id="newName" type="text" maxlength="30" placeholder="输入工程名，例如：我的小游戏" autocomplete="off">
+      <div class="hint">1–30 字，可用中文；不能含 \ / : * ? " &lt; &gt; |，不能是 . 或 ..</div>
+      <div class="field-title">游戏类型</div>
+      <div id="typeGrid" class="type-grid" role="group" aria-label="游戏类型"></div>
+      <div id="featureSection">
+        <div class="field-title">要哪些功能（可以一个都不勾）</div>
+        <div id="featureList" class="feature-list"></div>
+      </div>
+      <div id="customFields" class="custom-fields" hidden>
+        <div class="field-title">基础骨架</div>
+        <select id="baseType" aria-label="基础骨架"></select>
+        <div class="hint">自定义类型会复制这份骨架的模板作为起步 game.json。</div>
+        <div class="field-title">类型名（选填，最多 30 字）</div>
+        <input id="customType" type="text" maxlength="30" placeholder="例如：解谜 / 养成" autocomplete="off">
+        <div class="field-title">功能清单（选填，每行一条，最多 500 字）</div>
+        <textarea id="customFeatures" maxlength="500" placeholder="每行写一个功能，例如：推箱子"></textarea>
+      </div>
+      <div id="createErr" class="err"></div>
+      <div class="buttons">
+        <button id="btnCreateCancel">取消</button>
+        <button id="btnCreateOk" class="primary">创建并进入</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deleteBackdrop" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+    <div class="modal">
+      <h2 id="deleteTitle">删除工程</h2>
+      <p>确定删除工程 <strong id="delName"></strong> 吗？</p>
+      <div class="warnbox">
+        <strong>整个工程文件夹会被永久删除</strong>，包括 game.json、立项书、assets/、dist/ 和 reports/，无法恢复。
+      </div>
+      <div id="deleteErr" class="err"></div>
+      <div class="buttons">
+        <button id="btnDeleteCancel">取消</button>
+        <button id="btnDeleteOk" class="danger">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var listEl = $("list");
+  var emptyEl = $("empty");
+  var bannerEl = $("banner");
+  var pendingDelete = null;
+
+  /* ---- 首页 Agent 切换 ---- */
+  var homeAgent = { project: null, current: "", busy: false, seq: 0, labels: {} };
+  var homeSel = $("homeAgentSel");
+  var homeState = $("homeAgentState");
+
+  function setHomeAgentState(t, title) {
+    homeState.textContent = t || "";
+    homeState.title = title || t || "";
+  }
+
+  function homeAgentPlaceholder(text, title) {
+    clearChildren(homeSel);
+    var opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = text;
+    homeSel.appendChild(opt);
+    homeSel.disabled = true;
+    homeSel.title = title || "";
+  }
+
+  function loadHomeAgents(projects) {
+    var seq = ++homeAgent.seq;
+    homeAgent.busy = false;
+    homeAgent.current = "";
+    homeAgent.project = null;
+    homeAgent.labels = {};
+    setHomeAgentState("");
+    if (!projects || !projects.length) {
+      homeAgentPlaceholder("切换 Agent（需先有工程）", "先新建或打开一个工程后才能切换 Agent");
+      return;
+    }
+    homeAgent.project = projects[0].name;
+    homeAgentPlaceholder("读取中…", "");
+    fetch("/api/chat/agents?project=" + encodeURIComponent(homeAgent.project))
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (seq !== homeAgent.seq) return;
+        if (!res.ok || !res.body || !Array.isArray(res.body.adapters)) {
+          throw new Error(res.body && res.body.error || "接口返回格式不对");
+        }
+        clearChildren(homeSel);
+        var curId = res.body.current || "";
+        for (var i = 0; i < res.body.adapters.length; i++) {
+          var a = res.body.adapters[i];
+          var opt = document.createElement("option");
+          opt.value = a.id;
+          opt.textContent = String(a.label) + (a.available ? "" : "（未安装）");
+          if (a.hint) opt.title = a.hint;
+          homeSel.appendChild(opt);
+          homeAgent.labels[a.id] = a.label;
+          if (!curId && a.isCurrent) curId = a.id;
+        }
+        homeAgent.current = curId;
+        if (homeAgent.current) homeSel.value = homeAgent.current;
+        homeSel.disabled = false;
+        homeSel.title = "切换 AI Agent（对全部工程生效）";
+      })
+      .catch(function (e) {
+        if (seq !== homeAgent.seq) return;
+        homeAgentPlaceholder("Agent 列表读取失败", "读取失败：" + e.message);
+        setHomeAgentState("读取失败", "读取失败：" + e.message);
+      });
+  }
+
+  function onHomeAgentChange() {
+    if (homeAgent.busy) {
+      homeSel.value = homeAgent.current;
+      setHomeAgentState("切换中，请稍候…", "切换进行中，请稍候");
+      return;
+    }
+    var newId = homeSel.value;
+    var oldId = homeAgent.current;
+    if (!newId || newId === oldId || !homeAgent.project) { homeSel.value = oldId; return; }
+    homeAgent.busy = true;
+    homeSel.disabled = true;
+    setHomeAgentState("切换中…");
+    fetch("/api/chat/agent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project: homeAgent.project, adapter: newId })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.body && res.body.error ? res.body.error : "HTTP " + res.status);
+        homeAgent.current = res.body.adapter || newId;
+        if (res.body.label) homeAgent.labels[homeAgent.current] = res.body.label;
+        homeSel.value = homeAgent.current;
+        homeSel.disabled = false;
+        homeAgent.busy = false;
+        var label = res.body.label || homeAgent.labels[homeAgent.current] || homeAgent.current;
+        setHomeAgentState("当前：" + label + "（对所有工程生效）");
+      })
+      .catch(function (e) {
+        homeSel.value = oldId;
+        homeSel.disabled = false;
+        homeAgent.busy = false;
+        setHomeAgentState("切换失败：" + e.message);
+      });
+  }
+
+  function showBanner(msg) {
+    if (!msg) { bannerEl.hidden = true; bannerEl.textContent = ""; return; }
+    bannerEl.hidden = false;
+    bannerEl.textContent = msg;
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return "时间未知";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "时间未知";
+    var p = function (n) { return String(n).padStart(2, "0"); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
+  function genreText(g) {
+    if (!g) return "";
+    return ({ action: "动作", ui: "界面", card: "卡牌" })[g] || g;
+  }
+
+  function cardOf(p) {
+    var card = document.createElement("article");
+    card.className = "card";
+    card.dataset.name = p.name;
+
+    var title = document.createElement("div");
+    title.className = "title";
+    title.textContent = p.title || p.name;
+    card.appendChild(title);
+
+    var genre = document.createElement("span");
+    genre.className = "genre" + (p.genre ? "" : " empty");
+    genre.textContent = p.genre ? genreText(p.genre) : "未立项";
+    card.appendChild(genre);
+
+    var stats = document.createElement("div");
+    stats.className = "stats";
+    stats.textContent = (p.sceneCount || 0) + " 场景 · " + (p.entityCount || 0) + " 实体 · 待办素材 " + (p.todoCount || 0) + " 项";
+    card.appendChild(stats);
+
+    if (!p.hasGame) {
+      var note = document.createElement("div");
+      note.className = "note";
+      note.textContent = "未立项（等 AI 写 game.json）";
+      card.appendChild(note);
+    }
+
+    var foot = document.createElement("div");
+    foot.className = "foot";
+    var time = document.createElement("span");
+    time.className = "time";
+    time.textContent = "修改于 " + fmtTime(p.modifiedAt);
+    foot.appendChild(time);
+
+    var actions = document.createElement("div");
+    actions.className = "actions";
+    var open = document.createElement("a");
+    open.href = "/project?name=" + encodeURIComponent(p.name);
+    open.textContent = "打开";
+    actions.appendChild(open);
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "danger";
+    del.textContent = "删除";
+    del.addEventListener("click", function () { openDelete(p); });
+    actions.appendChild(del);
+    foot.appendChild(actions);
+
+    card.appendChild(foot);
+    return card;
+  }
+
+  function render(projects) {
+    listEl.innerHTML = "";
+    if (!projects || !projects.length) {
+      emptyEl.hidden = false;
+      listEl.hidden = true;
+      return;
+    }
+    emptyEl.hidden = true;
+    listEl.hidden = false;
+    for (var i = 0; i < projects.length; i++) listEl.appendChild(cardOf(projects[i]));
+  }
+
+  function load() {
+    showBanner("");
+    fetch("/api/projects")
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.body && res.body.error || "加载失败");
+        var list = res.body.projects || [];
+        render(list);
+        loadHomeAgents(list);
+      })
+      .catch(function (e) {
+        showBanner("加载工程列表失败：" + e.message);
+        render([]);
+        loadHomeAgents([]);
+      });
+  }
+
+  /* ---- 新建向导 ---- */
+  var starters = null;
+  var startersPending = null;
+  var selectedType = null;
+  var CUSTOM_FALLBACK_DESC = "自己写类型名和功能清单，用所选基础骨架起步";
+
+  function loadStarters() {
+    if (starters) return Promise.resolve(starters);
+    if (startersPending) return startersPending;
+    startersPending = fetch("/api/starters")
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.body || !Array.isArray(res.body.types)) {
+          throw new Error(res.body && res.body.error ? res.body.error : "接口返回格式不对");
+        }
+        starters = res.body;
+        startersPending = null;
+        return starters;
+      })
+      .catch(function (e) {
+        startersPending = null;
+        throw e;
+      });
+    return startersPending;
+  }
+
+  function clearChildren(el) {
+    while (el.firstChild) el.removeChild(el.firstChild);
+  }
+
+  function selectType(typeId) {
+    selectedType = typeId;
+    var cards = $("typeGrid").querySelectorAll(".type-card");
+    for (var i = 0; i < cards.length; i++) {
+      var on = cards[i].getAttribute("data-type") === typeId;
+      cards[i].classList.toggle("selected", on);
+      cards[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    var isCustom = typeId === "custom";
+    $("featureSection").hidden = isCustom;
+    $("customFields").hidden = !isCustom;
+    clearChildren($("featureList"));
+    if (isCustom || !starters) return;
+    var t = null;
+    for (var k = 0; k < starters.types.length; k++) {
+      if (starters.types[k].id === typeId) t = starters.types[k];
+    }
+    if (!t) return;
+    for (var j = 0; j < t.features.length; j++) {
+      var item = t.features[j];
+      (function (text) {
+        var label = document.createElement("label");
+        var box = document.createElement("input");
+        box.type = "checkbox";
+        box.value = text;
+        var span = document.createElement("span");
+        span.textContent = text;
+        label.appendChild(box);
+        label.appendChild(span);
+        $("featureList").appendChild(label);
+      })(item);
+    }
+  }
+
+  function renderStarterChoices() {
+    var grid = $("typeGrid");
+    clearChildren(grid);
+    for (var i = 0; i < starters.types.length; i++) {
+      (function (t) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "type-card";
+        btn.setAttribute("data-type", t.id);
+        btn.setAttribute("aria-pressed", "false");
+        var name = document.createElement("span");
+        name.className = "t-name";
+        name.textContent = t.label;
+        btn.appendChild(name);
+        var desc = document.createElement("span");
+        desc.className = "t-desc";
+        desc.textContent = t.desc || "";
+        btn.appendChild(desc);
+        btn.addEventListener("click", function () { selectType(t.id); });
+        grid.appendChild(btn);
+      })(starters.types[i]);
+    }
+    (function () {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "type-card";
+      btn.setAttribute("data-type", "custom");
+      btn.setAttribute("aria-pressed", "false");
+      var name = document.createElement("span");
+      name.className = "t-name";
+      name.textContent = "自定义";
+      btn.appendChild(name);
+      var desc = document.createElement("span");
+      desc.className = "t-desc";
+      desc.textContent = CUSTOM_FALLBACK_DESC;
+      btn.appendChild(desc);
+      btn.addEventListener("click", function () { selectType("custom"); });
+      grid.appendChild(btn);
+    })();
+
+    var sel = $("baseType");
+    clearChildren(sel);
+    for (var m = 0; m < starters.types.length; m++) {
+      var opt = document.createElement("option");
+      opt.value = starters.types[m].id;
+      opt.textContent = starters.types[m].label;
+      sel.appendChild(opt);
+    }
+    var cfg = starters.custom || {};
+    sel.value = cfg.baseDefault || "action";
+    if (cfg.customTypeMax) $("customType").setAttribute("maxlength", String(cfg.customTypeMax));
+    if (cfg.customFeaturesMax) $("customFeatures").setAttribute("maxlength", String(cfg.customFeaturesMax));
+
+    var defaultId = "platformer";
+    for (var q = 0; q < starters.types.length; q++) {
+      if (starters.types[q].id === defaultId) { selectType(defaultId); return; }
+    }
+    if (starters.types.length) selectType(starters.types[0].id);
+  }
+
+  function openCreate() {
+    $("newName").value = "";
+    $("createErr").textContent = "";
+    $("customType").value = "";
+    $("customFeatures").value = "";
+    $("baseType").value = "action";
+    clearChildren($("typeGrid"));
+    clearChildren($("featureList"));
+    selectedType = null;
+    var okBtn = $("btnCreateOk");
+    okBtn.disabled = true;
+    $("createBackdrop").classList.add("open");
+    setTimeout(function () { $("newName").focus(); }, 0);
+    if (starters) {
+      renderStarterChoices();
+      okBtn.disabled = false;
+      return;
+    }
+    loadStarters()
+      .then(function () {
+        if (!$("createBackdrop").classList.contains("open")) return;
+        renderStarterChoices();
+        okBtn.disabled = false;
+      })
+      .catch(function (e) {
+        $("createErr").textContent = "读取类型列表失败：" + e.message;
+        okBtn.disabled = true;
+      });
+  }
+  function closeCreate() {
+    $("createBackdrop").classList.remove("open");
+  }
+  function doCreate() {
+    var name = $("newName").value.trim();
+    var errEl = $("createErr");
+    errEl.textContent = "";
+    if (!name) { errEl.textContent = "工程名不能为空"; return; }
+    if (!starters) { errEl.textContent = "类型列表还没加载好，请稍候再试"; return; }
+    if (!selectedType) { errEl.textContent = "请选择游戏类型"; return; }
+    var body = { name: name, type: selectedType };
+    if (selectedType === "custom") {
+      body.features = [];
+      body.baseType = $("baseType").value;
+      body.customType = $("customType").value;
+      body.customFeatures = $("customFeatures").value;
+    } else {
+      var feats = [];
+      var boxes = $("featureList").querySelectorAll('input[type="checkbox"]');
+      for (var i = 0; i < boxes.length; i++) {
+        if (boxes[i].checked) feats.push(boxes[i].value);
+      }
+      body.features = feats;
+    }
+    var btn = $("btnCreateOk");
+    btn.disabled = true;
+    fetch("/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.body && res.body.error || "创建失败");
+        location.href = "/project?name=" + encodeURIComponent(res.body.name);
+      })
+      .catch(function (e) {
+        errEl.textContent = e.message;
+        btn.disabled = false;
+      });
+  }
+
+  /* ---- 停止服务 ---- */
+  function showShutdownNotice(msg, ok) {
+    $("shutdownNoticeText").textContent = msg;
+    var el = $("shutdownNotice");
+    el.className = "banner shutdown-notice" + (ok ? " ok" : "");
+    el.hidden = false;
+  }
+  function stopService() {
+    var btn = $("btnShutdown");
+    if (btn) btn.disabled = true;
+    fetch("/api/shutdown", { method: "POST" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("shutdown failed");
+        return r.json();
+      })
+      .then(function () {
+        showShutdownNotice("服务已停止，直接关掉这个窗口即可。下次双击桌面入口重新启动。", true);
+      })
+      .catch(function () {
+        showShutdownNotice("服务已经不在运行了", false);
+      });
+  }
+
+  /* ---- 删除 ---- */
+  function openDelete(p) {
+    pendingDelete = p.name;
+    $("delName").textContent = p.name;
+    $("deleteErr").textContent = "";
+    $("deleteBackdrop").classList.add("open");
+  }
+  function closeDelete() {
+    pendingDelete = null;
+    $("deleteBackdrop").classList.remove("open");
+  }
+  function doDelete() {
+    if (!pendingDelete) return;
+    var name = pendingDelete;
+    var errEl = $("deleteErr");
+    errEl.textContent = "";
+    var btn = $("btnDeleteOk");
+    btn.disabled = true;
+    fetch("/api/projects", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.body && res.body.error || "删除失败");
+        closeDelete();
+        btn.disabled = false;
+        load();
+      })
+      .catch(function (e) {
+        errEl.textContent = e.message;
+        btn.disabled = false;
+      });
+  }
+
+  $("btnNew").addEventListener("click", openCreate);
+  $("btnShutdown").addEventListener("click", stopService);
+  $("homeAgentSel").addEventListener("change", onHomeAgentChange);
+  $("btnShutdownNoticeClose").addEventListener("click", function () {
+    $("shutdownNotice").hidden = true;
+  });
+  $("btnCreateCancel").addEventListener("click", closeCreate);
+  $("btnCreateOk").addEventListener("click", doCreate);
+  $("newName").addEventListener("keydown", function (e) { if (e.key === "Enter") doCreate(); });
+  $("btnDeleteCancel").addEventListener("click", closeDelete);
+  $("btnDeleteOk").addEventListener("click", doDelete);
+  $("createBackdrop").addEventListener("click", function (e) { if (e.target === this) closeCreate(); });
+  $("deleteBackdrop").addEventListener("click", function (e) { if (e.target === this) closeDelete(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if ($("createBackdrop").classList.contains("open")) closeCreate();
+    if ($("deleteBackdrop").classList.contains("open")) closeDelete();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

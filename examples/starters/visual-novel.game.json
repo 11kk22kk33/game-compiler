@@ -1,0 +1,186 @@
+{
+  "schemaVersion": "0.1.0",
+  "meta": {
+    "id": "starter_visual_novel",
+    "title": "视觉小说起步",
+    "genre": "ui",
+    "canvas": { "width": 960, "height": 540 }
+  },
+  "direction": {
+    "palette": ["#141a2b", "#8fa8d8", "#f2f2f2"],
+    "anti": ["不要霓虹渐变", "不要高饱和紫粉"],
+    "mustKeep": ["暗底亮字", "描边不超过 2px"]
+  },
+  "vars": {
+    "line": { "type": "int", "initial": 0 },
+    "affection": { "type": "int", "initial": 0 },
+    "silent": { "type": "int", "initial": 0 }
+  },
+  "assets": [
+    {
+      "id": "spr_heroine",
+      "kind": "sprite",
+      "source": {
+        "kind": "placeholder",
+        "prompt": "一位站在雨夜窗边的少女立绘，神情安静",
+        "desiredFrom": "ai"
+      },
+      "spec": { "size": [220, 320], "anchor": [0.5, 1], "transparent": true, "framesPerRow": 1, "directions": 1 }
+    },
+    {
+      "id": "spr_btn",
+      "kind": "sprite",
+      "source": {
+        "kind": "placeholder",
+        "prompt": "一个圆角矩形按钮底板，中间留出放文字的空位",
+        "desiredFrom": "ai"
+      },
+      "spec": { "size": [160, 44], "anchor": [0.5, 0.5], "transparent": true, "framesPerRow": 1, "directions": 1 }
+    }
+  ],
+  "entities": [
+    {
+      "id": "heroine",
+      "kind": "character",
+      "name": "立绘·少女",
+      "note": "角色立绘占位；以后换成真实立绘素材，可用 setVisible 做显示与切换。",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "left", "v": "bottom" }, "offset": [80, -40], "size": [220, 320], "z": 10 },
+        "sprite": { "assetId": "spr_heroine", "frame": 0 }
+      }
+    },
+    {
+      "id": "dialog",
+      "kind": "label",
+      "name": "对话框",
+      "note": "台词显示；规则里的 say 会改写它的文字（断言只能查变量/场景/可见性，查不到文字）。",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "right", "v": "bottom" }, "offset": [-40, -40], "size": [560, 180], "z": 20 },
+        "text": { "content": "雨声敲着窗，她还没有开口。", "size": 22, "color": "#f2f2f2" }
+      }
+    },
+    {
+      "id": "btn_continue",
+      "kind": "button",
+      "name": "继续按钮",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "right", "v": "bottom" }, "offset": [-40, -240], "size": [160, 44], "z": 30 },
+        "sprite": { "assetId": "spr_btn", "frame": 0 },
+        "text": { "content": "继续", "size": 20, "color": "#f2f2f2" }
+      }
+    },
+    {
+      "id": "btn_reply",
+      "kind": "button",
+      "name": "回应她",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "right", "v": "bottom" }, "offset": [-40, -240], "size": [160, 44], "z": 30 },
+        "sprite": { "assetId": "spr_btn", "frame": 0 },
+        "text": { "content": "回应她", "size": 20, "color": "#f2f2f2" }
+      }
+    },
+    {
+      "id": "btn_silent",
+      "kind": "button",
+      "name": "保持沉默",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "right", "v": "bottom" }, "offset": [-220, -240], "size": [160, 44], "z": 30 },
+        "sprite": { "assetId": "spr_btn", "frame": 0 },
+        "text": { "content": "保持沉默", "size": 20, "color": "#f2f2f2" }
+      }
+    }
+  ],
+  "actions": [],
+  "areas": [],
+  "rules": [
+    {
+      "id": "r_continue_advance",
+      "when": { "event": "onPress", "target": "btn_continue" },
+      "do": [
+        { "type": "setVar", "name": "line", "op": "add", "value": 1 },
+        { "type": "goto", "scene": "chapter1" }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_line1_say",
+      "when": { "event": "onVar", "name": "line", "op": "eq", "value": 1, "target": "dialog" },
+      "do": [
+        { "type": "say", "target": "$target", "text": "「你终于来了。」她轻声说。" }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_reply_press",
+      "when": { "event": "onPress", "target": "btn_reply" },
+      "do": [
+        { "type": "setVar", "name": "affection", "op": "add", "value": 1 }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_affection_say",
+      "when": { "event": "onVar", "name": "affection", "op": "eq", "value": 1, "target": "dialog" },
+      "do": [
+        { "type": "say", "target": "$target", "text": "「我一直在等你。」" }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_silent_press",
+      "when": { "event": "onPress", "target": "btn_silent" },
+      "do": [
+        { "type": "setVar", "name": "silent", "op": "add", "value": 1 }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_silent_say",
+      "when": { "event": "onVar", "name": "silent", "op": "eq", "value": 1, "target": "dialog" },
+      "do": [
+        { "type": "say", "target": "$target", "text": "她把目光移回窗外，雨更大了。" }
+      ],
+      "once": true
+    }
+  ],
+  "scenes": [
+    {
+      "id": "prologue",
+      "name": "序章",
+      "note": "视觉小说起步：立绘 + 对话框 + 继续按钮；点「继续」记录台词并切到第一章。",
+      "entities": ["heroine", "dialog", "btn_continue"],
+      "background": "#141a2b"
+    },
+    {
+      "id": "chapter1",
+      "name": "第一章",
+      "note": "第一章：两个分支选项，用变量 affection / silent 记录选择，再用 say 改台词。",
+      "entities": ["heroine", "dialog", "btn_reply", "btn_silent"],
+      "background": "#1d2433"
+    }
+  ],
+  "tests": [
+    {
+      "id": "t_prologue_continue",
+      "scene": "prologue",
+      "steps": [
+        { "type": "assert", "target": "scene:current", "op": "eq", "value": "prologue" },
+        { "type": "assert", "target": "var:line", "op": "eq", "value": 0 },
+        { "type": "input", "action": "press", "target": "btn_continue" },
+        { "type": "wait", "ms": 250 },
+        { "type": "assert", "target": "var:line", "op": "eq", "value": 1 },
+        { "type": "assert", "target": "scene:current", "op": "eq", "value": "chapter1" }
+      ]
+    },
+    {
+      "id": "t_chapter1_choice",
+      "scene": "chapter1",
+      "steps": [
+        { "type": "assert", "target": "var:affection", "op": "eq", "value": 0 },
+        { "type": "input", "action": "press", "target": "btn_reply" },
+        { "type": "wait", "ms": 150 },
+        { "type": "assert", "target": "var:affection", "op": "eq", "value": 1 }
+      ]
+    }
+  ]
+}

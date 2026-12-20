@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "0.1.0",
+  "meta": {
+    "id": "card_battle_demo",
+    "title": "卡牌对局",
+    "genre": "card",
+    "canvas": { "width": 960, "height": 540 }
+  },
+  "direction": {
+    "palette": ["#12121f", "#e94560", "#f5f5f5"],
+    "anti": ["不要霓虹渐变", "不要高饱和紫粉"],
+    "mustKeep": ["暗底亮字", "描边不超过 2px"]
+  },
+  "vars": {
+    "energy": { "type": "int", "initial": 3 }
+  },
+  "assets": [
+    {
+      "id": "spr_card",
+      "kind": "sprite",
+      "source": {
+        "kind": "placeholder",
+        "prompt": "一张卡牌正面，上方留出标题位置",
+        "desiredFrom": "ai"
+      },
+      "spec": { "size": [120, 160], "anchor": [0.5, 0.5], "transparent": true, "framesPerRow": 1, "directions": 1 }
+    }
+  ],
+  "entities": [
+    {
+      "id": "hand",
+      "kind": "container",
+      "name": "手牌区",
+      "components": {
+        "layout": {
+          "parent": "screen",
+          "anchor": { "h": "center", "v": "bottom" },
+          "offset": [0, -40],
+          "size": [420, 140],
+          "z": 10
+        }
+      }
+    },
+    {
+      "id": "played",
+      "kind": "container",
+      "name": "出牌区",
+      "components": {
+        "layout": {
+          "parent": "screen",
+          "anchor": { "h": "center", "v": "top" },
+          "offset": [0, 60],
+          "size": [420, 140],
+          "z": 10
+        }
+      }
+    },
+    {
+      "id": "card_strike",
+      "kind": "card",
+      "name": "重击",
+      "components": {
+        "layout": {
+          "parent": "hand",
+          "anchor": { "h": "left", "v": "center" },
+          "offset": [10, 0],
+          "size": [120, 160],
+          "z": 20
+        },
+        "sprite": { "assetId": "spr_card", "frame": 0 },
+        "text": { "content": "重击", "size": 20, "color": "#f5f5f5" }
+      }
+    },
+    {
+      "id": "card_guard",
+      "kind": "card",
+      "name": "格挡",
+      "components": {
+        "layout": {
+          "parent": "hand",
+          "anchor": { "h": "left", "v": "center" },
+          "offset": [150, 0],
+          "size": [120, 160],
+          "z": 20
+        },
+        "sprite": { "assetId": "spr_card", "frame": 0 },
+        "text": { "content": "格挡", "size": 20, "color": "#f5f5f5" }
+      }
+    },
+    {
+      "id": "card_spark",
+      "kind": "card",
+      "name": "火花",
+      "components": {
+        "layout": {
+          "parent": "hand",
+          "anchor": { "h": "left", "v": "center" },
+          "offset": [290, 0],
+          "size": [120, 160],
+          "z": 20
+        },
+        "sprite": { "assetId": "spr_card", "frame": 0 },
+        "text": { "content": "火花", "size": 20, "color": "#f5f5f5" }
+      }
+    }
+  ],
+  "actions": [],
+  "areas": [],
+  "rules": [
+    {
+      "id": "r_play_strike",
+      "when": { "event": "onPress", "target": "card_strike" },
+      "do": [
+        { "type": "setVar", "name": "energy", "op": "sub", "value": 1 },
+        { "type": "reparent", "target": "$target", "parent": "played" }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_play_guard",
+      "when": { "event": "onPress", "target": "card_guard" },
+      "do": [
+        { "type": "setVar", "name": "energy", "op": "sub", "value": 1 },
+        { "type": "reparent", "target": "$target", "parent": "played" }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_play_spark",
+      "when": { "event": "onPress", "target": "card_spark" },
+      "do": [
+        { "type": "setVar", "name": "energy", "op": "sub", "value": 1 },
+        { "type": "reparent", "target": "$target", "parent": "played" }
+      ],
+      "once": true
+    }
+  ],
+  "scenes": [
+    {
+      "id": "main",
+      "entities": ["hand", "played", "card_strike", "card_guard", "card_spark"],
+      "background": "#12121f"
+    }
+  ],
+  "tests": [
+    {
+      "id": "t_play_card",
+      "scene": "main",
+      "steps": [
+        { "type": "assert", "target": "count:hand", "op": "eq", "value": 3 },
+        { "type": "assert", "target": "var:energy", "op": "eq", "value": 3 },
+        { "type": "input", "action": "press", "target": "card_strike" },
+        { "type": "wait", "ms": 100 },
+        { "type": "assert", "target": "count:hand", "op": "eq", "value": 2 },
+        { "type": "assert", "target": "var:energy", "op": "eq", "value": 2 }
+      ]
+    }
+  ]
+}

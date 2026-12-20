@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[node name="AttackArea" type="Area2D"]
+collision_layer = 4
+collision_mask = 2
+monitorable = false
+
+[node name="Sector" type="CollisionPolygon2D" parent="."]
+polygon = PackedVector2Array(0, 0, 103.923, -60, 108.757, -50.7142, 112.763, -41.0424, 115.911, -31.0583, 118.177, -20.8378, 119.543, -10.4587, 120, 0, 119.543, 10.4587, 118.177, 20.8378, 115.911, 31.0583, 112.763, 41.0424, 108.757, 50.7142, 103.923, 60)

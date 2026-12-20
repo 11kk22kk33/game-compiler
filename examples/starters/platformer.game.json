@@ -1,0 +1,200 @@
+{
+  "schemaVersion": "0.1.0",
+  "meta": {
+    "id": "starter_platformer",
+    "title": "横版闯关起步",
+    "genre": "action",
+    "canvas": { "width": 960, "height": 540 }
+  },
+  "direction": {
+    "palette": ["#1b2430", "#e0a84f", "#f2f2f2"],
+    "anti": ["不要霓虹渐变", "不要高饱和紫粉"],
+    "mustKeep": ["暗底亮字", "描边不超过 2px"]
+  },
+  "vars": {
+    "hits": { "type": "int", "initial": 0 }
+  },
+  "assets": [
+    {
+      "id": "spr_hero",
+      "kind": "sprite",
+      "source": {
+        "kind": "placeholder",
+        "prompt": "一个侧身站立的小勇者，面向右侧",
+        "desiredFrom": "ai"
+      },
+      "spec": { "size": [48, 64], "anchor": [0.5, 1], "transparent": true, "framesPerRow": 1, "directions": 1 }
+    },
+    {
+      "id": "spr_goblin",
+      "kind": "sprite",
+      "source": {
+        "kind": "placeholder",
+        "prompt": "一只圆滚滚的小怪，站在地面上",
+        "desiredFrom": "ai"
+      },
+      "spec": { "size": [48, 48], "anchor": [0.5, 1], "transparent": true, "framesPerRow": 1, "directions": 1 }
+    }
+  ],
+  "entities": [
+    {
+      "id": "player",
+      "kind": "character",
+      "name": "玩家",
+      "note": "横版主角。引擎没有重力和平台碰撞：跳跃只是 offsetY 往返的位移近似。",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "left", "v": "bottom" }, "offset": [200, -40], "size": [48, 64], "z": 10 },
+        "sprite": { "assetId": "spr_hero", "frame": 0 },
+        "collider": { "shape": "rect", "size": [32, 56], "offset": [0, -4] },
+        "stats": { "hp": 100, "speed": 200 }
+      }
+    },
+    {
+      "id": "enemy",
+      "kind": "character",
+      "name": "小怪",
+      "note": "敌人。玩家按 J 挥砍，扇形区域 hb_attack 命中它会掉血。",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "left", "v": "bottom" }, "offset": [300, -40], "size": [48, 48], "z": 10 },
+        "sprite": { "assetId": "spr_goblin", "frame": 0 },
+        "collider": { "shape": "rect", "size": [40, 40], "offset": [0, -4] },
+        "stats": { "hp": 50, "speed": 40 },
+        "text": { "content": "小怪", "size": 16, "color": "#f2f2f2" }
+      }
+    },
+    {
+      "id": "hint",
+      "kind": "label",
+      "name": "操作提示",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "center", "v": "top" }, "offset": [0, 18], "size": [760, 40], "z": 20 },
+        "text": { "content": "D 向右移动 · 空格 跳跃（位移近似，无重力）· J 攻击", "size": 20, "color": "#f2f2f2" }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "move_right",
+      "owner": "player",
+      "duration": 0.6,
+      "input": "move_right",
+      "phases": [
+        { "name": "windup", "start": 0, "end": 0.1 },
+        { "name": "active", "start": 0.1, "end": 0.4 },
+        { "name": "recover", "start": 0.4, "end": 0.6 }
+      ],
+      "keyframes": [
+        { "t": 0, "target": "@self", "prop": "offsetX", "v": 0 },
+        { "t": 0.6, "target": "@self", "prop": "offsetX", "v": 140 }
+      ]
+    },
+    {
+      "id": "jump",
+      "owner": "player",
+      "duration": 1.0,
+      "input": "jump",
+      "phases": [
+        { "name": "windup", "start": 0, "end": 0.15 },
+        { "name": "active", "start": 0.15, "end": 0.8 },
+        { "name": "recover", "start": 0.8, "end": 1.0 }
+      ],
+      "keyframes": [
+        { "t": 0, "target": "@self", "prop": "offsetY", "v": 0 },
+        { "t": 0.2, "target": "@self", "prop": "offsetY", "v": -90 },
+        { "t": 0.8, "target": "@self", "prop": "offsetY", "v": -90 },
+        { "t": 1.0, "target": "@self", "prop": "offsetY", "v": 0 }
+      ]
+    },
+    {
+      "id": "atk_chop",
+      "owner": "player",
+      "duration": 0.5,
+      "input": "attack",
+      "phases": [
+        { "name": "windup", "start": 0, "end": 0.15 },
+        { "name": "active", "start": 0.15, "end": 0.3, "areas": ["hb_attack"] },
+        { "name": "recover", "start": 0.3, "end": 0.5 }
+      ],
+      "keyframes": [
+        { "t": 0, "target": "@self", "prop": "offsetX", "v": 0 },
+        { "t": 0.15, "target": "@self", "prop": "offsetX", "v": 20 },
+        { "t": 0.3, "target": "@self", "prop": "offsetX", "v": 6 }
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "id": "hb_attack",
+      "shape": "sector",
+      "attachTo": "player",
+      "followFacing": true,
+      "offset": [24, 0],
+      "radius": 80,
+      "angleStart": -50,
+      "angleEnd": 50
+    }
+  ],
+  "rules": [
+    {
+      "id": "r_attack_hit",
+      "when": { "event": "area.enter", "area": "hb_attack", "target": "enemy" },
+      "do": [
+        { "type": "damage", "target": "$target", "amount": 20 },
+        { "type": "shake", "amp": 4, "duration": 0.12 },
+        { "type": "setVar", "name": "hits", "op": "add", "value": 1 }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_attack_say",
+      "when": { "event": "area.enter", "area": "hb_attack", "target": "enemy" },
+      "do": [
+        { "type": "say", "target": "$target", "text": "命中！" }
+      ],
+      "once": true
+    }
+  ],
+  "scenes": [
+    {
+      "id": "level1",
+      "name": "第一关",
+      "note": "横版闯关起步场景：玩家在左、小怪在右；可向右移动、位移近似跳跃、按 J 攻击。",
+      "entities": ["player", "enemy", "hint"],
+      "background": "#1b2430"
+    }
+  ],
+  "tests": [
+    {
+      "id": "t_move_right",
+      "scene": "level1",
+      "steps": [
+        { "type": "assert", "target": "entity:player.offsetX", "op": "eq", "value": 0 },
+        { "type": "input", "action": "move_right" },
+        { "type": "wait", "ms": 700 },
+        { "type": "assert", "target": "entity:player.offsetX", "op": "gt", "value": 50 }
+      ]
+    },
+    {
+      "id": "t_jump",
+      "scene": "level1",
+      "steps": [
+        { "type": "assert", "target": "entity:player.offsetY", "op": "eq", "value": 0 },
+        { "type": "input", "action": "jump" },
+        { "type": "wait", "ms": 450 },
+        { "type": "assert", "target": "entity:player.offsetY", "op": "lt", "value": 0 }
+      ]
+    },
+    {
+      "id": "t_attack_hit",
+      "scene": "level1",
+      "steps": [
+        { "type": "assert", "target": "entity:enemy.hp", "op": "eq", "value": 50 },
+        { "type": "assert", "target": "var:hits", "op": "eq", "value": 0 },
+        { "type": "input", "action": "attack" },
+        { "type": "wait", "ms": 500 },
+        { "type": "assert", "target": "entity:enemy.hp", "op": "lt", "value": 50 },
+        { "type": "assert", "target": "var:hits", "op": "eq", "value": 1 }
+      ]
+    }
+  ]
+}

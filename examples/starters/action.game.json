@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "0.1.0",
+  "meta": {
+    "id": "starter_action",
+    "title": "动作战斗起步",
+    "genre": "action",
+    "canvas": { "width": 960, "height": 540 }
+  },
+  "direction": {
+    "palette": ["#12121f", "#e94560", "#f5f5f5"],
+    "anti": ["不要霓虹渐变", "不要高饱和紫粉"],
+    "mustKeep": ["暗底亮字", "描边不超过 2px"]
+  },
+  "vars": {
+    "combo": { "type": "int", "initial": 0 }
+  },
+  "assets": [
+    {
+      "id": "spr_player",
+      "kind": "sprite",
+      "source": {
+        "kind": "placeholder",
+        "prompt": "手持短剑的主角，面向右侧",
+        "desiredFrom": "ai"
+      },
+      "spec": { "size": [48, 64], "anchor": [0.5, 1], "transparent": true, "framesPerRow": 1, "directions": 1 }
+    },
+    {
+      "id": "spr_enemy",
+      "kind": "sprite",
+      "source": {
+        "kind": "placeholder",
+        "prompt": "一只圆滚滚的史莱姆状敌人",
+        "desiredFrom": "ai"
+      },
+      "spec": { "size": [48, 48], "anchor": [0.5, 1], "transparent": true, "framesPerRow": 1, "directions": 1 }
+    }
+  ],
+  "entities": [
+    {
+      "id": "player",
+      "kind": "character",
+      "name": "主角",
+      "note": "按 J（attack）播放位移攻击动作 atk_slash，active 阶段打开扇形判定 hb_slash。",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "left", "v": "bottom" }, "offset": [200, -40], "size": [48, 64], "z": 10 },
+        "sprite": { "assetId": "spr_player", "frame": 0 },
+        "collider": { "shape": "rect", "size": [32, 56], "offset": [0, -4] },
+        "stats": { "hp": 100, "speed": 220 }
+      }
+    },
+    {
+      "id": "enemy",
+      "kind": "character",
+      "name": "史莱姆",
+      "note": "挨打目标：被 hb_slash 命中时扣 stats.hp，并把 combo 变量加 1。",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "left", "v": "bottom" }, "offset": [290, -40], "size": [48, 48], "z": 10 },
+        "sprite": { "assetId": "spr_enemy", "frame": 0 },
+        "collider": { "shape": "rect", "size": [40, 40], "offset": [0, -4] },
+        "stats": { "hp": 100, "speed": 60 }
+      }
+    },
+    {
+      "id": "hint",
+      "kind": "label",
+      "name": "操作提示",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "center", "v": "top" }, "offset": [0, 18], "size": [560, 40], "z": 20 },
+        "text": { "content": "J 攻击 · 命中敌人会掉血并增加连击", "size": 20, "color": "#f5f5f5" }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "atk_slash",
+      "owner": "player",
+      "duration": 0.6,
+      "input": "attack",
+      "phases": [
+        { "name": "windup", "start": 0, "end": 0.2 },
+        { "name": "active", "start": 0.2, "end": 0.3, "areas": ["hb_slash"] },
+        { "name": "recover", "start": 0.3, "end": 0.6 }
+      ],
+      "keyframes": [
+        { "t": 0, "target": "@self", "prop": "offsetX", "v": 0 },
+        { "t": 0.2, "target": "@self", "prop": "offsetX", "v": 18 },
+        { "t": 0.3, "target": "@self", "prop": "offsetX", "v": 6 }
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "id": "hb_slash",
+      "shape": "sector",
+      "attachTo": "player",
+      "followFacing": true,
+      "offset": [24, 0],
+      "radius": 80,
+      "angleStart": -50,
+      "angleEnd": 50
+    }
+  ],
+  "rules": [
+    {
+      "id": "r_slash_hit",
+      "when": { "event": "area.enter", "area": "hb_slash", "target": "enemy" },
+      "do": [
+        { "type": "damage", "target": "$target", "amount": 10 },
+        { "type": "shake", "amp": 4, "duration": 0.12 },
+        { "type": "setVar", "name": "combo", "op": "add", "value": 1 }
+      ],
+      "once": true
+    }
+  ],
+  "scenes": [
+    {
+      "id": "main",
+      "name": "演武场",
+      "note": "动作战斗起步场景：主角与敌人近距离对峙，按 J 挥砍触发扇形判定。",
+      "entities": ["player", "enemy", "hint"],
+      "background": "#12121f"
+    }
+  ],
+  "tests": [
+    {
+      "id": "t_slash_hits",
+      "scene": "main",
+      "steps": [
+        { "type": "assert", "target": "entity:enemy.hp", "op": "eq", "value": 100 },
+        { "type": "assert", "target": "var:combo", "op": "eq", "value": 0 },
+        { "type": "input", "action": "attack" },
+        { "type": "wait", "ms": 450 },
+        { "type": "assert", "target": "entity:enemy.hp", "op": "lt", "value": 100 },
+        { "type": "assert", "target": "entity:player.offsetX", "op": "gt", "value": 0 },
+        { "type": "assert", "target": "var:combo", "op": "eq", "value": 1 }
+      ]
+    }
+  ]
+}

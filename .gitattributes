@@ -1,0 +1,5 @@
+* text=auto eol=lf
+
+# Windows 脚本保持原样字节（启动面板.cmd 为 CRLF，启动面板.vbs 为 UTF-16LE）
+*.cmd -text
+*.vbs -text

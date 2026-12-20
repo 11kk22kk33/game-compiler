@@ -1,0 +1,8 @@
+{
+  "cli": "qodercn",
+  "args": ["-p", "-o", "stream-json", "--permission-mode", "bypass_permissions", "--no-session-persistence"],
+  "extraArgs": [],
+  "timeoutMs": 240000,
+  "maxHistoryMessages": 12,
+  "statusTimeoutMs": 8000
+}

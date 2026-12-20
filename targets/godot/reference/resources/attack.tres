@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/attack_data.gd" id="1_so7te"]
+
+[resource]
+script = ExtResource("1_so7te")
+duration = 0.6
+phases = Array[Dictionary]([{
+"end": 0.2,
+"hitbox": false,
+"name": "windup",
+"start": 0.0
+}, {
+"end": 0.3,
+"hitbox": true,
+"name": "active",
+"start": 0.2
+}, {
+"end": 0.6,
+"hitbox": false,
+"name": "recover",
+"start": 0.3
+}])
+damage = 10
+area_shape = "sector"
+radius = 120.0
+angle_start = -30.0
+angle_end = 30.0

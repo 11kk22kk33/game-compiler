@@ -1,0 +1,194 @@
+{
+  "schemaVersion": "0.1.0",
+  "meta": {
+    "id": "starter_card",
+    "title": "卡牌对战起步",
+    "genre": "card",
+    "canvas": { "width": 960, "height": 540 }
+  },
+  "direction": {
+    "palette": ["#12121f", "#e94560", "#f5f5f5"],
+    "anti": ["不要霓虹渐变", "不要高饱和紫粉"],
+    "mustKeep": ["暗底亮字", "描边不超过 2px"]
+  },
+  "vars": {
+    "energy": { "type": "int", "initial": 3 },
+    "strike_count": { "type": "int", "initial": 0 },
+    "guard_count": { "type": "int", "initial": 0 },
+    "spark_count": { "type": "int", "initial": 0 }
+  },
+  "assets": [
+    {
+      "id": "spr_card",
+      "kind": "sprite",
+      "source": {
+        "kind": "placeholder",
+        "prompt": "一张卡牌正面，上方留出标题位置",
+        "desiredFrom": "ai"
+      },
+      "spec": { "size": [120, 160], "anchor": [0.5, 0.5], "transparent": true, "framesPerRow": 1, "directions": 1 }
+    },
+    {
+      "id": "spr_enemy",
+      "kind": "sprite",
+      "source": {
+        "kind": "placeholder",
+        "prompt": "牌桌对面的敌人剪影",
+        "desiredFrom": "ai"
+      },
+      "spec": { "size": [72, 96], "anchor": [0.5, 1], "transparent": true, "framesPerRow": 1, "directions": 1 }
+    }
+  ],
+  "entities": [
+    {
+      "id": "hand",
+      "kind": "container",
+      "name": "手牌区",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "center", "v": "bottom" }, "offset": [0, -30], "size": [460, 170], "z": 10 }
+      }
+    },
+    {
+      "id": "enemy",
+      "kind": "character",
+      "name": "对手",
+      "note": "出牌目标：onPress 出牌 → setVar 记一次出牌 → onVar 规则对 $target 结算伤害。",
+      "components": {
+        "layout": { "parent": "screen", "anchor": { "h": "center", "v": "top" }, "offset": [0, 70], "size": [72, 96], "z": 10 },
+        "sprite": { "assetId": "spr_enemy", "frame": 0 },
+        "stats": { "hp": 30 }
+      }
+    },
+    {
+      "id": "card_strike",
+      "kind": "card",
+      "name": "重击",
+      "note": "出牌扣 1 点能量并隐藏，对对手造成 6 点伤害。",
+      "components": {
+        "layout": { "parent": "hand", "anchor": { "h": "left", "v": "center" }, "offset": [10, 0], "size": [120, 160], "z": 20 },
+        "sprite": { "assetId": "spr_card", "frame": 0 },
+        "text": { "content": "重击", "size": 20, "color": "#f5f5f5" }
+      }
+    },
+    {
+      "id": "card_guard",
+      "kind": "card",
+      "name": "格挡",
+      "note": "出牌扣 1 点能量并隐藏，对对手造成 2 点反击伤害。",
+      "components": {
+        "layout": { "parent": "hand", "anchor": { "h": "left", "v": "center" }, "offset": [150, 0], "size": [120, 160], "z": 20 },
+        "sprite": { "assetId": "spr_card", "frame": 0 },
+        "text": { "content": "格挡", "size": 20, "color": "#f5f5f5" }
+      }
+    },
+    {
+      "id": "card_spark",
+      "kind": "card",
+      "name": "火花",
+      "note": "出牌扣 1 点能量并隐藏，对对手造成 8 点伤害。",
+      "components": {
+        "layout": { "parent": "hand", "anchor": { "h": "left", "v": "center" }, "offset": [290, 0], "size": [120, 160], "z": 20 },
+        "sprite": { "assetId": "spr_card", "frame": 0 },
+        "text": { "content": "火花", "size": 20, "color": "#f5f5f5" }
+      }
+    }
+  ],
+  "actions": [],
+  "areas": [],
+  "rules": [
+    {
+      "id": "r_strike_press",
+      "when": { "event": "onPress", "target": "card_strike" },
+      "do": [
+        { "type": "setVar", "name": "energy", "op": "sub", "value": 1 },
+        { "type": "setVar", "name": "strike_count", "op": "add", "value": 1 },
+        { "type": "setVisible", "target": "$target", "visible": false }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_strike_hit",
+      "when": { "event": "onVar", "name": "strike_count", "op": "eq", "value": 1, "target": "enemy" },
+      "do": [
+        { "type": "damage", "target": "$target", "amount": 6 }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_guard_press",
+      "when": { "event": "onPress", "target": "card_guard" },
+      "do": [
+        { "type": "setVar", "name": "energy", "op": "sub", "value": 1 },
+        { "type": "setVar", "name": "guard_count", "op": "add", "value": 1 },
+        { "type": "setVisible", "target": "$target", "visible": false }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_guard_hit",
+      "when": { "event": "onVar", "name": "guard_count", "op": "eq", "value": 1, "target": "enemy" },
+      "do": [
+        { "type": "damage", "target": "$target", "amount": 2 }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_spark_press",
+      "when": { "event": "onPress", "target": "card_spark" },
+      "do": [
+        { "type": "setVar", "name": "energy", "op": "sub", "value": 1 },
+        { "type": "setVar", "name": "spark_count", "op": "add", "value": 1 },
+        { "type": "setVisible", "target": "$target", "visible": false }
+      ],
+      "once": true
+    },
+    {
+      "id": "r_spark_hit",
+      "when": { "event": "onVar", "name": "spark_count", "op": "eq", "value": 1, "target": "enemy" },
+      "do": [
+        { "type": "damage", "target": "$target", "amount": 8 }
+      ],
+      "once": true
+    }
+  ],
+  "scenes": [
+    {
+      "id": "main",
+      "name": "牌桌",
+      "note": "卡牌对战起步场景：3 张手牌、3 点能量、对面 30 血的对手。",
+      "entities": ["hand", "enemy", "card_strike", "card_guard", "card_spark"],
+      "background": "#12121f"
+    }
+  ],
+  "tests": [
+    {
+      "id": "t_play_strike",
+      "scene": "main",
+      "steps": [
+        { "type": "assert", "target": "var:energy", "op": "eq", "value": 3 },
+        { "type": "assert", "target": "entity:enemy.hp", "op": "eq", "value": 30 },
+        { "type": "assert", "target": "entity:card_strike.visible", "op": "eq", "value": true },
+        { "type": "input", "action": "press", "target": "card_strike" },
+        { "type": "wait", "ms": 150 },
+        { "type": "assert", "target": "var:energy", "op": "eq", "value": 2 },
+        { "type": "assert", "target": "entity:enemy.hp", "op": "eq", "value": 24 },
+        { "type": "assert", "target": "entity:card_strike.visible", "op": "eq", "value": false }
+      ]
+    },
+    {
+      "id": "t_play_spark",
+      "scene": "main",
+      "steps": [
+        { "type": "assert", "target": "entity:enemy.hp", "op": "eq", "value": 30 },
+        { "type": "assert", "target": "var:spark_count", "op": "eq", "value": 0 },
+        { "type": "assert", "target": "entity:card_spark.visible", "op": "eq", "value": true },
+        { "type": "input", "action": "press", "target": "card_spark" },
+        { "type": "wait", "ms": 150 },
+        { "type": "assert", "target": "entity:enemy.hp", "op": "eq", "value": 22 },
+        { "type": "assert", "target": "var:energy", "op": "lt", "value": 3 },
+        { "type": "assert", "target": "var:spark_count", "op": "eq", "value": 1 },
+        { "type": "assert", "target": "entity:card_spark.visible", "op": "eq", "value": false }
+      ]
+    }
+  ]
+}

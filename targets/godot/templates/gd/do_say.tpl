@@ -1,0 +1,1 @@
+Game.say({{TARGET}}, {{TEXT}})

@@ -1,0 +1,1303 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://game-compiler.local/schema/game.schema.json",
+  "title": "游戏意图编译器 · game.json 格式定义",
+  "$comment": "【格式冻结线】schemaVersion 0.1.0 在 Step 3 验收通过时冻结。此后只允许两种变更：加可选字段（不破坏已有文件）、加语义校验规则（更严不算破坏）。禁止：删字段、改字段类型、改必填性、改枚举值、改断言语法。必须突破时升到 0.2.0 并写迁移脚本。理由：Step 4 之后所有生成的 Godot 工程都基于这份格式，格式一改，之前生成的工程全废。【ajv 用法】必须用 Ajv2020，并带 allErrors:true、verbose:true、strict:true、strictRequired:false、allowUnionTypes:true。verbose 是为了拿到 parentSchema：ajv 对 $ref 里的定义报的 schemaPath 是相对那个定义根的（例如 #/allOf/4/then/not），靠路径反查不出是哪种 type 出的错，must NOT be valid 就翻不成人话。strictRequired 是因为大量用 if/then 按类型分派必填字段；allowUnionTypes 是因为断言的期望值允许多种类型。",
+  "description": "P0 阶段唯一的格式定义。规矩极严：只允许表达能变成 Godot 节点并且能写断言的东西，表达不了的一律报错。所有对象都禁止多余字段（additionalProperties=false），禁止用备注类自由文本绕过校验。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "meta",
+    "direction",
+    "vars",
+    "assets",
+    "entities",
+    "actions",
+    "areas",
+    "rules",
+    "scenes",
+    "tests"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1.0",
+      "description": "格式版本号。P0 固定为 0.1.0；改格式必须同时改这个号。"
+    },
+    "meta": {
+      "$ref": "#/$defs/meta",
+      "description": "项目基本信息。"
+    },
+    "direction": {
+      "$ref": "#/$defs/direction",
+      "description": "美术方向。素材 prompt 只许写内容层，风格要求一律写在这里。"
+    },
+    "vars": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/varDecl" },
+      "description": "变量声明表。必填，可以为空对象。键就是变量名，键天然不能重复，schema 层直接卡死重名，不需要另写查重。rules 里 setVar.name 和 onVar.name 引用的变量必须在这张表里声明过。"
+    },
+    "assets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/asset" },
+      "description": "素材清单。每个素材必须同时写来源（source）和规格（spec）。没有素材时写空数组。"
+    },
+    "entities": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/entity" },
+      "minItems": 1,
+      "description": "实体清单。至少一个实体，位置只写在 layout 组件里。"
+    },
+    "actions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/action" },
+      "description": "动作清单：表达时间（阶段 + 关键帧）。没有动作时写空数组。"
+    },
+    "areas": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/area" },
+      "description": "空间区域清单：表达空间（扇形 / 矩形 / 圆）。没有区域时写空数组。"
+    },
+    "rules": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/rule" },
+      "description": "规则清单：只能引用实体、区域、动作三层里已经存在的东西。没有规则时写空数组。"
+    },
+    "scenes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/scene" },
+      "minItems": 1,
+      "description": "场景清单。至少一个场景。"
+    },
+    "tests": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/test" },
+      "minItems": 1,
+      "description": "测试清单。每个项目至少一条测试，且必须真跑过。"
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance",
+      "description": "来源标记（可选）：记录字段来源（human 人定 / ai AI 补 / confirmed 已确认）与锁定字段的期望值。纯元数据：不进 Godot、不参与断言；老文件不写也合法。"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "全局唯一标识。小写字母开头，只许小写字母、数字、下划线，不许连字符。meta.id、素材、实体、区域、动作、规则、场景、测试的 id 共用同一个命名空间，全文件不得重复。"
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "颜色，写成 6 位十六进制，例如 #12121f。不支持 3 位简写，也不支持带透明度的 8 位写法。"
+    },
+    "vec2": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "两个数字 [x, y]。是相对锚点的偏移量，不是绝对像素坐标。"
+    },
+    "size2": {
+      "type": "array",
+      "items": { "type": "number", "exclusiveMinimum": 0 },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "尺寸 [宽, 高]，两个数都必须大于 0。"
+    },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["h", "v"],
+      "properties": {
+        "h": {
+          "enum": ["left", "center", "right"],
+          "description": "水平锚点：贴左 / 居中 / 贴右。"
+        },
+        "v": {
+          "enum": ["top", "center", "bottom"],
+          "description": "垂直锚点：贴上 / 居中 / 贴下。"
+        }
+      },
+      "description": "布局锚点：先说贴在哪条边，再配 offset 说偏移多少。绝对像素坐标是渲染时算出来的，禁止存进文件。"
+    },
+    "anchorPoint": {
+      "type": "array",
+      "items": { "type": "number", "minimum": 0, "maximum": 1 },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "素材自身的锚点 [x, y]，0 到 1 的比例。0.5, 1.0 表示底边中点。"
+    },
+    "bindingRef": {
+      "type": "string",
+      "pattern": "^\\$[a-z][a-z0-9_]*$",
+      "description": "绑定引用，写成 $名字。只能引用 when 里声明过的绑定：when 里有 target 字段，才允许写 $target。"
+    },
+    "assertTarget": {
+      "type": "string",
+      "minLength": 1,
+      "description": "断言目标，必须带前缀，只有四种写法：entity:<id>.<prop>（实体属性）、var:<name>（全局变量）、count:<containerId>（容器下有几个实体）、scene:current（当前场景 id）。前缀必须有，因为变量名和实体 id 可能重名。这里故意不写 pattern：前缀缺失／属性越界由校验器的语义层检查，那样才能报出「缺前缀，应写成 entity:enemy.hp」这种人话。"
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "genre", "canvas"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "项目 id，同时用作生成工程目录名 dist/<meta.id>/。"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "给人看的项目标题。"
+        },
+        "genre": {
+          "enum": ["action", "ui", "card"],
+          "description": "品类，三选一：action 动作 / ui 界面 / card 卡牌。"
+        },
+        "canvas": {
+          "$ref": "#/$defs/canvas",
+          "description": "设计画布尺寸。位置一律相对它算。"
+        }
+      },
+      "description": "项目基本信息。"
+    },
+    "canvas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "画布宽度（像素）。"
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "画布高度（像素）。"
+        }
+      },
+      "description": "设计画布的逻辑尺寸。"
+    },
+    "direction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["palette", "anti", "mustKeep"],
+      "properties": {
+        "palette": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/color" },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "允许使用的颜色。"
+        },
+        "anti": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "description": "明确不要什么。必填且不能为空——这是美术方向的硬约束。"
+        },
+        "mustKeep": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "必须保留的视觉特征。"
+        }
+      },
+      "description": "美术方向。素材的 prompt 只许写内容层（画的是什么），像素风、透明底、描边粗细这类风格要求一律写在这里，不许在 prompt 里重复。"
+    },
+    "varDecl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "initial"],
+      "properties": {
+        "type": {
+          "const": "int",
+          "description": "变量类型。P0 只允许 int。"
+        },
+        "initial": {
+          "type": "integer",
+          "description": "初始值，必须是整数。"
+        }
+      },
+      "description": "一个变量的声明。type 为 int 意味着 setVar 的 value 和断言 var: 的 value 都必须是整数，小数直接报错。"
+    },
+    "assetSource": {
+      "oneOf": [
+        { "$ref": "#/$defs/sourceFile" },
+        { "$ref": "#/$defs/sourceAi" },
+        { "$ref": "#/$defs/sourcePlaceholder" }
+      ],
+      "description": "素材来源，三选一。三种的字段集互斥，一个不多一个不少：file 只要 path；ai 必须 prompt + model + seed + version；placeholder 要 prompt + desiredFrom。不许用「可选字段」糊过去——文件素材一旦允许写 prompt，就等于给 AI 留了自由文本口子。"
+    },
+    "sourceFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path"],
+      "properties": {
+        "kind": {
+          "const": "file",
+          "description": "来源类型：本地文件。"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "工程内相对路径，例如 assets/player.png。"
+        }
+      },
+      "description": "本地文件素材。必须有 path；禁止出现 prompt / model / seed / version / desiredFrom。"
+    },
+    "sourceAi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "prompt", "model", "seed", "version"],
+      "properties": {
+        "kind": {
+          "const": "ai",
+          "description": "来源类型：AI 生成。"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "description": "只写内容层（画的是什么），禁止写像素风、透明底、描边粗细这类风格要求。"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "实际使用的模型名。"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "随机种子。缺了就无法复现。"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "第几版。"
+        }
+      },
+      "description": "AI 生成素材。prompt / model / seed / version 四项缺一不可；禁止出现 path / desiredFrom。"
+    },
+    "sourcePlaceholder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "prompt", "desiredFrom"],
+      "properties": {
+        "kind": {
+          "const": "placeholder",
+          "description": "来源类型：占位符。"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "description": "只写内容层（画的是什么），禁止写像素风、透明底、描边粗细这类风格要求。"
+        },
+        "desiredFrom": {
+          "enum": ["ai", "web", "manual"],
+          "description": "将来打算从哪来。"
+        }
+      },
+      "description": "占位符素材。必须有 prompt + desiredFrom，不要 seed；禁止出现 path / model / seed / version。"
+    },
+    "assetSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["size", "anchor", "transparent", "framesPerRow", "directions"],
+      "properties": {
+        "size": {
+          "$ref": "#/$defs/size2",
+          "description": "单帧尺寸 [宽, 高]。"
+        },
+        "anchor": {
+          "$ref": "#/$defs/anchorPoint",
+          "description": "素材锚点 [x, y]，0 到 1 的比例。"
+        },
+        "transparent": {
+          "type": "boolean",
+          "description": "是否透明底。"
+        },
+        "framesPerRow": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "每行几帧。"
+        },
+        "directions": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "几个朝向。"
+        }
+      },
+      "description": "素材规格，四项全部必填。占位符和成品用同一个规格定义，严格程度完全一样——先定规格再补素材。"
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "source", "spec"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "素材 id。"
+        },
+        "kind": {
+          "enum": ["sprite"],
+          "description": "素材类型。P0 只支持 sprite（图片），其余类型暂不支持。"
+        },
+        "source": {
+          "$ref": "#/$defs/assetSource",
+          "description": "来源：file / ai / placeholder 三选一。"
+        },
+        "spec": {
+          "$ref": "#/$defs/assetSpec",
+          "description": "规格：与来源无关，四项全部必填。"
+        }
+      },
+      "description": "一个素材 = 来源 + 规格，两套字段都必填。"
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "name", "components"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "实体 id。"
+        },
+        "kind": {
+          "enum": ["character", "button", "label", "card", "container"],
+          "description": "实体类型：character 角色 / button 按钮 / label 纯文字 / card 卡牌 / container 容器。container 本身不渲染、没有 sprite，只用来分组，它的作用是让「容器里有几个实体」变成一个可断言的值（count:<containerId>）。"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "给人看的名字。"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "实体自由批注（≤200 字，可选）。纯元数据：不进 Godot、不参与断言；作者在画布右键填写，写给 AI 看：这是什么、干什么用、别乱动什么。"
+        },
+        "components": {
+          "$ref": "#/$defs/components",
+          "description": "组件。位置只能在 layout 里表达。"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "container" } }, "required": ["kind"] },
+          "then": {
+            "properties": {
+              "components": {
+                "type": "object",
+                "not": {
+                  "anyOf": [
+                    { "type": "object", "required": ["sprite"] },
+                    { "type": "object", "required": ["text"] },
+                    { "type": "object", "required": ["collider"] }
+                  ]
+                },
+                "description": "container 不渲染，只用来分组，所以不能带 sprite / text / collider。"
+              }
+            }
+          }
+        }
+      ],
+      "description": "实体。编译时对应一个 Godot 节点。"
+    },
+    "components": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["layout"],
+      "properties": {
+        "layout": {
+          "$ref": "#/$defs/layout",
+          "description": "位置。必填——没有位置的实体没法渲染，也没法验证。"
+        },
+        "sprite": {
+          "$ref": "#/$defs/sprite",
+          "description": "贴图。"
+        },
+        "collider": {
+          "$ref": "#/$defs/collider",
+          "description": "碰撞体。"
+        },
+        "stats": {
+          "$ref": "#/$defs/stats",
+          "description": "数值属性。"
+        },
+        "text": {
+          "$ref": "#/$defs/text",
+          "description": "文字。"
+        }
+      },
+      "description": "实体组件。layout 必填，其余按需。"
+    },
+    "parentRef": {
+      "oneOf": [
+        {
+          "const": "screen",
+          "description": "贴屏幕。"
+        },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/id" },
+            { "not": { "const": "screen" } }
+          ],
+          "description": "另一个实体的 id。screen 是保留字，不许有实体取这个 id。"
+        }
+      ],
+      "description": "父级：screen 表示贴屏幕，或写另一个实体的 id。必须真实存在。screen 是保留字。"
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parent", "anchor", "offset", "size", "z"],
+      "properties": {
+        "parent": {
+          "$ref": "#/$defs/parentRef",
+          "description": "父级：screen 表示贴屏幕，或写另一个实体的 id。必须真实存在。"
+        },
+        "anchor": {
+          "$ref": "#/$defs/anchor",
+          "description": "贴在父级的哪条边。"
+        },
+        "offset": {
+          "$ref": "#/$defs/vec2",
+          "description": "相对锚点的偏移 [x, y]。"
+        },
+        "size": {
+          "$ref": "#/$defs/size2",
+          "description": "自身尺寸 [宽, 高]。"
+        },
+        "z": {
+          "type": "integer",
+          "description": "层级，数字大的盖在上面。"
+        },
+        "rotation": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "description": "旋转角度（度），顺时针为正，绕实体矩形中心；可选，默认 0。只有带 sprite 组件的实体允许非 0。"
+        }
+      },
+      "description": "位置组件。存的是锚点 + 偏移 + 尺寸 + 可选旋转角，绝不存绝对像素坐标。"
+    },
+    "sprite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "frame"],
+      "properties": {
+        "assetId": {
+          "$ref": "#/$defs/id",
+          "description": "引用 assets 里的素材 id，必须存在。"
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "用第几帧。"
+        }
+      },
+      "description": "贴图组件。"
+    },
+    "collider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shape", "offset"],
+      "properties": {
+        "shape": {
+          "enum": ["rect", "circle", "sector"],
+          "description": "碰撞体形状，三种全做：rect 矩形 / circle 圆 / sector 扇形。"
+        },
+        "offset": {
+          "$ref": "#/$defs/vec2",
+          "description": "相对实体位置的偏移 [x, y]。"
+        },
+        "size": {
+          "$ref": "#/$defs/size2",
+          "description": "矩形尺寸 [宽, 高]。rect 必填。"
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "半径。circle 和 sector 必填。"
+        },
+        "angleStart": {
+          "type": "number",
+          "description": "扇形起始角（度）。0 度朝右，顺时针为正。sector 必填。"
+        },
+        "angleEnd": {
+          "type": "number",
+          "description": "扇形结束角（度）。必须大于 angleStart。sector 必填。"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "shape": { "const": "rect" } }, "required": ["shape"] },
+          "then": {
+            "required": ["size"],
+            "not": {
+              "anyOf": [
+                { "required": ["radius"] },
+                { "required": ["angleStart"] },
+                { "required": ["angleEnd"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "shape": { "const": "circle" } }, "required": ["shape"] },
+          "then": {
+            "required": ["radius"],
+            "not": {
+              "anyOf": [
+                { "required": ["size"] },
+                { "required": ["angleStart"] },
+                { "required": ["angleEnd"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "shape": { "const": "sector" } }, "required": ["shape"] },
+          "then": {
+            "required": ["radius", "angleStart", "angleEnd"],
+            "not": { "anyOf": [{ "required": ["size"] }] }
+          }
+        }
+      ],
+      "description": "碰撞体组件。每种形状只许带自己那套字段，多带一个都算错。"
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "hp": {
+          "type": "number",
+          "minimum": 0,
+          "description": "生命值。"
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0,
+          "description": "移动速度（像素/秒）。"
+        }
+      },
+      "description": "数值属性组件。P0 只有 hp 和 speed 两个键，不许自造键名。"
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content", "size", "color"],
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "description": "显示的文字。"
+        },
+        "size": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "字号。"
+        },
+        "color": {
+          "$ref": "#/$defs/color",
+          "description": "文字颜色。"
+        }
+      },
+      "description": "文字组件。"
+    },
+    "area": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "shape", "attachTo", "followFacing", "offset"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "区域 id。"
+        },
+        "shape": {
+          "enum": ["sector", "rect", "circle"],
+          "description": "形状：sector 扇形 / rect 矩形 / circle 圆。"
+        },
+        "attachTo": {
+          "$ref": "#/$defs/id",
+          "description": "挂在哪个实体上，必须是已存在的实体 id。"
+        },
+        "followFacing": {
+          "type": "boolean",
+          "description": "是否跟随实体朝向翻转。"
+        },
+        "offset": {
+          "$ref": "#/$defs/vec2",
+          "description": "相对挂载实体的偏移 [x, y]。"
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "半径。sector 和 circle 必填。"
+        },
+        "angleStart": {
+          "type": "number",
+          "description": "扇形起始角（度）。0 度朝右，顺时针为正。sector 必填。"
+        },
+        "angleEnd": {
+          "type": "number",
+          "description": "扇形结束角（度）。必须大于 angleStart。sector 必填。"
+        },
+        "size": {
+          "$ref": "#/$defs/size2",
+          "description": "矩形尺寸 [宽, 高]。rect 必填。"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "shape": { "const": "sector" } }, "required": ["shape"] },
+          "then": {
+            "required": ["radius", "angleStart", "angleEnd"],
+            "not": { "anyOf": [{ "required": ["size"] }] }
+          }
+        },
+        {
+          "if": { "properties": { "shape": { "const": "rect" } }, "required": ["shape"] },
+          "then": {
+            "required": ["size"],
+            "not": {
+              "anyOf": [
+                { "required": ["radius"] },
+                { "required": ["angleStart"] },
+                { "required": ["angleEnd"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "shape": { "const": "circle" } }, "required": ["shape"] },
+          "then": {
+            "required": ["radius"],
+            "not": {
+              "anyOf": [
+                { "required": ["size"] },
+                { "required": ["angleStart"] },
+                { "required": ["angleEnd"] }
+              ]
+            }
+          }
+        }
+      ],
+      "description": "空间区域。每种形状只许带自己那套字段，多带一个都算错。"
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "owner", "duration", "phases", "keyframes"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "动作 id。"
+        },
+        "owner": {
+          "$ref": "#/$defs/id",
+          "description": "谁做的这个动作，必须是已存在的实体 id。"
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "总时长（秒）。"
+        },
+        "phases": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            { "$ref": "#/$defs/phaseWindup" },
+            { "$ref": "#/$defs/phaseActive" },
+            { "$ref": "#/$defs/phaseRecover" }
+          ],
+          "items": false,
+          "description": "阶段。P0 固定三段且顺序固定：windup → active → recover，active 恰好一段。这是 P0 的简化，不是永久决定，以后要四段在这里扩展。时间上必须从 0 开始、到 duration 结束、首尾相接，不许重叠也不许留空隙（这三条由校验器的语义层检查）。"
+        },
+        "keyframes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/keyframe" },
+          "description": "关键帧。没有关键帧时写空数组。"
+        },
+        "input": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "可选：按下这个输入键时播放本动作（例如 attack）。不带这个字段的动作只能被规则里的 playAction 触发。测试里不带 target 的 input 步骤，按的就是这个名字。"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "动作自由批注（≤200 字，可选）。纯元数据：不进 Godot、不参与断言、不改变运行行为；由作者在画布「动作」区填写，写给 AI 看：这条线/这段动作想表达什么。"
+        }
+      },
+      "description": "动作：表达时间。编译时对应 AnimationPlayer。"
+    },
+    "phaseBase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "start", "end"],
+      "properties": {
+        "name": {
+          "enum": ["windup", "active", "recover"],
+          "description": "阶段名：windup 前摇 / active 判定 / recover 后摇。"
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "开始时间（秒）。"
+        },
+        "end": {
+          "type": "number",
+          "minimum": 0,
+          "description": "结束时间（秒），必须大于 start。"
+        },
+        "areas": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "该阶段生效的空间区域 id。只有 active 阶段能带这个字段。"
+        }
+      },
+      "description": "阶段的基础结构。具体某一段用 phaseWindup / phaseActive / phaseRecover。"
+    },
+    "phaseWindup": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/phaseBase" },
+        {
+          "properties": { "name": { "const": "windup", "description": "phases 的第 1 段必须是 windup。" } },
+          "required": ["name"]
+        },
+        {
+          "not": { "anyOf": [{ "required": ["areas"] }] },
+          "description": "只有 active 阶段的 areas 会生效，所以 windup 不允许带 areas。"
+        }
+      ],
+      "description": "前摇阶段。"
+    },
+    "phaseActive": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/phaseBase" },
+        {
+          "properties": { "name": { "const": "active", "description": "phases 的第 2 段必须是 active。" } },
+          "required": ["name"]
+        }
+      ],
+      "description": "判定阶段。只有这一段可以带 areas。"
+    },
+    "phaseRecover": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/phaseBase" },
+        {
+          "properties": { "name": { "const": "recover", "description": "phases 的第 3 段必须是 recover。" } },
+          "required": ["name"]
+        },
+        {
+          "not": { "anyOf": [{ "required": ["areas"] }] },
+          "description": "只有 active 阶段的 areas 会生效，所以 recover 不允许带 areas。"
+        }
+      ],
+      "description": "后摇阶段。"
+    },
+    "keyframe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "target", "prop", "v"],
+      "properties": {
+        "t": {
+          "type": "number",
+          "minimum": 0,
+          "description": "时间点（秒），不能超过动作总时长。"
+        },
+        "target": {
+          "oneOf": [{ "const": "@self" }, { "$ref": "#/$defs/id" }],
+          "description": "改谁：@self 表示动作的拥有者，或写另一个实体的 id。"
+        },
+        "prop": {
+          "enum": ["offsetX", "offsetY", "scale", "alpha"],
+          "description": "改哪个属性。只支持这四种。"
+        },
+        "v": {
+          "type": "number",
+          "description": "属性值。"
+        }
+      },
+      "description": "关键帧。"
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "when", "do", "once"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "规则 id。"
+        },
+        "when": {
+          "$ref": "#/$defs/when",
+          "description": "触发条件。"
+        },
+        "do": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/doItem" },
+          "minItems": 1,
+          "description": "触发后依次执行的动作。"
+        },
+        "once": {
+          "type": "boolean",
+          "description": "是否只触发一次。"
+        }
+      },
+      "description": "规则：when 触发，do 执行。只能引用实体、区域、动作三层里已经存在的东西。"
+    },
+    "when": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event"],
+      "properties": {
+        "event": {
+          "enum": ["area.enter", "onPress", "onSpawn", "onVar"],
+          "description": "事件类型，四选一。"
+        },
+        "area": {
+          "$ref": "#/$defs/id",
+          "description": "area.enter 专用：哪个区域，必须是已存在的区域 id。"
+        },
+        "target": {
+          "$ref": "#/$defs/id",
+          "description": "area.enter / onPress / onSpawn 用：哪个实体，必须是已存在的实体 id。同时它声明了一个绑定，do 里可以用 $target 引用它。"
+        },
+        "name": {
+          "$ref": "#/$defs/id",
+          "description": "onVar 专用：变量名，必须已在 vars 里声明过。"
+        },
+        "op": {
+          "enum": ["eq", "lt", "lte", "gt", "gte"],
+          "description": "onVar 专用：比较方式（等于 / 小于 / 小于等于 / 大于 / 大于等于）。必须和 value 成对出现。P0 只有 onVar 能带条件，其余三种事件禁止出现 op / value。"
+        },
+        "value": {
+          "type": "integer",
+          "description": "onVar 专用：比较值，必须是整数。必须和 op 成对出现。"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "event": { "const": "area.enter" } }, "required": ["event"] },
+          "then": { "required": ["area", "target"] },
+          "else": { "not": { "anyOf": [{ "required": ["area"] }] } }
+        },
+        {
+          "if": { "properties": { "event": { "const": "onPress" } }, "required": ["event"] },
+          "then": { "required": ["target"] }
+        },
+        {
+          "if": { "properties": { "event": { "const": "onSpawn" } }, "required": ["event"] },
+          "then": { "required": ["target"] }
+        },
+        {
+          "if": { "properties": { "event": { "const": "onVar" } }, "required": ["event"] },
+          "then": { "required": ["name"] },
+          "else": {
+            "not": {
+              "anyOf": [
+                { "required": ["name"] },
+                { "required": ["op"] },
+                { "required": ["value"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "required": ["op"] },
+          "then": { "required": ["value"] }
+        },
+        {
+          "if": { "required": ["value"] },
+          "then": { "required": ["op"] }
+        }
+      ],
+      "description": "触发条件。每种事件只带自己那套字段。onPress 的 target 实体 kind 必须是 button 或 card，onVar 的 name 必须已在 vars 声明，这两条由校验器的语义层检查。"
+    },
+    "doItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": ["damage", "shake", "setVar", "playAction", "say", "goto", "setVisible", "reparent"],
+          "description": "动作类型，八选一。P0 只有这八种，不许新增。"
+        },
+        "target": {
+          "$ref": "#/$defs/bindingRef",
+          "description": "damage / playAction / say / setVisible 用：对谁做，写成 $名字，只能引用 when 里声明过的绑定。"
+        },
+        "amount": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "damage 专用：伤害量。"
+        },
+        "amp": {
+          "type": "number",
+          "minimum": 0,
+          "description": "shake 专用：震屏幅度（像素）。"
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "shake 专用：震屏时长（秒）。"
+        },
+        "name": {
+          "$ref": "#/$defs/id",
+          "description": "setVar 专用：变量名，必须已在 vars 里声明过。"
+        },
+        "op": {
+          "enum": ["set", "add", "sub"],
+          "description": "setVar 专用：set 覆盖 / add 加 / sub 减。"
+        },
+        "value": {
+          "type": "integer",
+          "description": "setVar 专用：数值，必须是整数（P0 的变量只有 int）。"
+        },
+        "action": {
+          "$ref": "#/$defs/id",
+          "description": "playAction 专用：播放哪个动作，必须是已存在的动作 id。"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "say 专用：显示的文字。"
+        },
+        "scene": {
+          "$ref": "#/$defs/id",
+          "description": "goto 专用：切到哪个场景，必须是已存在的场景 id。"
+        },
+        "visible": {
+          "type": "boolean",
+          "description": "setVisible 专用：开还是关。"
+        },
+        "parent": {
+          "$ref": "#/$defs/parentRef",
+          "description": "reparent 专用：把实体挪到哪个父级（screen 或另一个实体 id）。"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "damage" } }, "required": ["type"] },
+          "then": {
+            "required": ["target", "amount"],
+            "not": {
+              "anyOf": [
+                { "required": ["amp"] },
+                { "required": ["duration"] },
+                { "required": ["name"] },
+                { "required": ["op"] },
+                { "required": ["value"] },
+                { "required": ["action"] },
+                { "required": ["text"] },
+                { "required": ["scene"] },
+                { "required": ["visible"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "shake" } }, "required": ["type"] },
+          "then": {
+            "required": ["amp", "duration"],
+            "not": {
+              "anyOf": [
+                { "required": ["target"] },
+                { "required": ["amount"] },
+                { "required": ["name"] },
+                { "required": ["op"] },
+                { "required": ["value"] },
+                { "required": ["action"] },
+                { "required": ["text"] },
+                { "required": ["scene"] },
+                { "required": ["visible"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "setVar" } }, "required": ["type"] },
+          "then": {
+            "required": ["name", "op", "value"],
+            "not": {
+              "anyOf": [
+                { "required": ["target"] },
+                { "required": ["amount"] },
+                { "required": ["amp"] },
+                { "required": ["duration"] },
+                { "required": ["action"] },
+                { "required": ["text"] },
+                { "required": ["scene"] },
+                { "required": ["visible"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "playAction" } }, "required": ["type"] },
+          "then": {
+            "required": ["action", "target"],
+            "not": {
+              "anyOf": [
+                { "required": ["amount"] },
+                { "required": ["amp"] },
+                { "required": ["duration"] },
+                { "required": ["name"] },
+                { "required": ["op"] },
+                { "required": ["value"] },
+                { "required": ["text"] },
+                { "required": ["scene"] },
+                { "required": ["visible"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "say" } }, "required": ["type"] },
+          "then": {
+            "required": ["target", "text"],
+            "not": {
+              "anyOf": [
+                { "required": ["amount"] },
+                { "required": ["amp"] },
+                { "required": ["duration"] },
+                { "required": ["name"] },
+                { "required": ["op"] },
+                { "required": ["value"] },
+                { "required": ["action"] },
+                { "required": ["scene"] },
+                { "required": ["visible"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "goto" } }, "required": ["type"] },
+          "then": {
+            "required": ["scene"],
+            "not": {
+              "anyOf": [
+                { "required": ["target"] },
+                { "required": ["amount"] },
+                { "required": ["amp"] },
+                { "required": ["duration"] },
+                { "required": ["name"] },
+                { "required": ["op"] },
+                { "required": ["value"] },
+                { "required": ["action"] },
+                { "required": ["text"] },
+                { "required": ["visible"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "setVisible" } }, "required": ["type"] },
+          "then": {
+            "required": ["target", "visible"],
+            "not": {
+              "anyOf": [
+                { "required": ["amount"] },
+                { "required": ["amp"] },
+                { "required": ["duration"] },
+                { "required": ["name"] },
+                { "required": ["op"] },
+                { "required": ["value"] },
+                { "required": ["action"] },
+                { "required": ["text"] },
+                { "required": ["scene"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "reparent" } }, "required": ["type"] },
+          "then": {
+            "required": ["target", "parent"],
+            "not": {
+              "anyOf": [
+                { "required": ["amount"] },
+                { "required": ["amp"] },
+                { "required": ["duration"] },
+                { "required": ["name"] },
+                { "required": ["op"] },
+                { "required": ["value"] },
+                { "required": ["action"] },
+                { "required": ["text"] },
+                { "required": ["scene"] },
+                { "required": ["visible"] }
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [{ "type": "object", "required": ["parent"] }]
+            },
+            "description": "parent 只有 reparent 能带。"
+          }
+        }
+      ],
+      "description": "规则里的一个执行动作。每种类型只带自己那套字段，多带一个都算错。加 goto 和 setVisible 的唯一理由：让 UI 类场景有真东西可断言（点按钮换场景、点按钮开面板）；加 reparent 的唯一理由：让「容器里有几个实体」能被真的改变（出牌后手牌数减一），否则 count: 永远只能断言一个死值。"
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "entities", "background"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "场景 id。"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "场景的短显示名（≤20 字，可选）。纯元数据：不进 Godot、不参与断言。画布场景下拉显示它；AI 生成场景时默认必须写。"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "场景的自由批注（≤200 字，可选）。纯元数据：不进 Godot、不参与断言。写这个场景是干什么的、别乱动什么；这是全文件唯一的自由文本豁免字段。"
+        },
+        "entities": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" },
+          "minItems": 0,
+          "uniqueItems": true,
+          "description": "这个场景里放哪些实体，填实体 id，必须都存在。允许空数组：作者在画布上新建、还没放实体的空场景。"
+        },
+        "background": {
+          "$ref": "#/$defs/color",
+          "description": "背景颜色。"
+        }
+      },
+      "description": "场景：实体的一个摆放清单。name / note 是可选纯元数据字段。"
+    },
+    "test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "scene", "steps"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "测试 id。"
+        },
+        "scene": {
+          "$ref": "#/$defs/id",
+          "description": "在哪个场景里跑，必须是已存在的场景 id。"
+        },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/testStep" },
+          "minItems": 1,
+          "description": "测试步骤，按顺序执行。"
+        }
+      },
+      "description": "一条自动测试。P0 的测试必须真跑过。"
+    },
+    "testStep": {
+      "oneOf": [
+        { "$ref": "#/$defs/stepInput" },
+        { "$ref": "#/$defs/stepWait" },
+        { "$ref": "#/$defs/stepAssert" }
+      ],
+      "description": "测试步骤，三选一：input 输入 / wait 等待 / assert 断言。"
+    },
+    "stepInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "action"],
+      "properties": {
+        "type": {
+          "const": "input",
+          "description": "步骤类型：输入。"
+        },
+        "action": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "输入动作名，例如 attack、press。具体支持哪些由编译器的输入映射决定。"
+        },
+        "target": {
+          "$ref": "#/$defs/id",
+          "description": "对哪个实体做，例如点某个按钮时填按钮的实体 id。不填表示不针对具体实体。"
+        }
+      },
+      "description": "输入一步。"
+    },
+    "stepWait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "ms"],
+      "properties": {
+        "type": {
+          "const": "wait",
+          "description": "步骤类型：等待。"
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "等待多少毫秒。"
+        }
+      },
+      "description": "等待一步。"
+    },
+    "stepAssert": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "target", "op", "value"],
+      "properties": {
+        "type": {
+          "const": "assert",
+          "description": "步骤类型：断言。"
+        },
+        "target": {
+          "$ref": "#/$defs/assertTarget",
+          "description": "断言目标，写成 实体id.属性名。"
+        },
+        "op": {
+          "enum": ["lt", "gt", "eq", "neq"],
+          "description": "比较方式：小于 / 大于 / 等于 / 不等于。"
+        },
+        "value": {
+          "type": ["number", "boolean", "string"],
+          "description": "期望值。"
+        }
+      },
+      "description": "断言一步。"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": ["human", "ai", "confirmed"],
+            "description": "字段来源：human 人定 / ai AI 补 / confirmed 已确认。"
+          },
+          "description": "字段来源表。key 是 JSON Pointer（RFC 6901，以 / 开头，~1 表示 /，~0 表示 ~）；value 只能是 human / ai / confirmed。可为空对象。"
+        },
+        "locked": {
+          "type": "object",
+          "description": "锁定字段表。key 是 JSON Pointer；value 是锁定时的期望值（任意 JSON 值，按深比较）。每个 key 必须也出现在 origin 里且为 human 或 confirmed；指针必须指向真实存在的字段。可为空对象。"
+        }
+      },
+      "description": "来源标记（可选）：只允许 origin / locked 两个键。纯元数据，不进 Godot、不参与断言；指针存在性、来源约束与锁定值核对由 validate.js 语义层检查。"
+    }
+  }
+}
